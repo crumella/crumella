@@ -1,0 +1,14 @@
+Taruh foto di folder ini dengan nama persis seperti di bawah (format jpg / png / webp, huruf kecil semua):
+
+  topping-original.jpg
+  topping-almond.jpg
+  topping-choco-chip.jpg
+  topping-golden-city.jpg
+  topping-oreo.jpg
+  topping-kacang.jpg
+  size-10x10.jpg      (foto brownies ukuran 10x10)
+  size-20x10.jpg      (foto brownies ukuran 20x10)
+
+Logo  : simpan sebagai logo.png di folder utama (di luar folder img)
+QRIS  : simpan sebagai qris.jpg di folder utama (di luar folder img)
+Foto yang belum ada otomatis tampil sebagai kotak "tempat foto".
