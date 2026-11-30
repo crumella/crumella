@@ -565,6 +565,7 @@
       }
       input[type="text"],
       input[type="tel"],
+      input[type="date"],
       textarea {
         width: 100%;
         font: inherit;
@@ -578,6 +579,7 @@
           box-shadow 0.2s;
       }
       input[type="text"]:focus,
+      input[type="date"]:focus,
       textarea:focus {
         outline: 0;
         border-color: var(--brown);
@@ -875,6 +877,36 @@
         font-style: normal;
         font-size: 12.5px;
         color: var(--muted);
+      }
+      .day.other {
+        grid-column: 1/-1;
+      }
+      .day.other span {
+        border-style: dashed;
+      }
+      .day-empty {
+        grid-column: 1/-1;
+        padding: 16px 14px;
+        border: 2px dashed var(--line);
+        border-radius: 14px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 14.5px;
+        background: #fff;
+      }
+      .req {
+        margin-top: 14px;
+        padding: 14px;
+        border: 2px dashed var(--brown);
+        border-radius: 16px;
+        background: var(--sand-l);
+        animation: rise 0.4s var(--pop);
+      }
+      .req .lbl:first-child {
+        margin-top: 0;
+      }
+      input[type="date"] {
+        min-height: 50px;
       }
       .day input:checked + span {
         background: var(--brown);
@@ -1490,6 +1522,23 @@
           >
           <div class="days" id="dayOpts"></div>
           <p class="hint" id="dayHint"></p>
+          <div class="req" id="reqBox" hidden>
+            <label class="lbl" for="reqDate">Tanggal yang kamu mau</label>
+            <input type="date" id="reqDate" />
+            <label class="lbl" for="reqNote"
+              >Jam / keterangan <small>(opsional)</small></label
+            >
+            <input
+              type="text"
+              id="reqNote"
+              maxlength="100"
+              placeholder="contoh: sore jam 4, atau hari Minggu"
+            />
+            <p class="hint">
+              Ini berupa <b>permintaan</b>. Setelah pesanan terkirim, kita
+              pastikan lewat chat apakah tanggalnya bisa.
+            </p>
+          </div>
 
           <h2 style="margin-top: 30px"><span class="step">5</span>Datamu</h2>
           <label class="lbl" for="name">Nama</label>
@@ -1837,6 +1886,8 @@
         orderNote: "",
         method: "",
         pickup: "",
+        reqDate: "",
+        reqNote: "",
         pay: "",
         orderId: "",
         lastChannel: "",
@@ -2161,31 +2212,76 @@
         }
         return out;
       }
+      function minDateIso() {
+        const n = nowWita();
+        const d = new Date(
+          Date.UTC(n.y, n.m - 1, n.d) + CONFIG.MIN_LEAD_DAYS * 864e5,
+        );
+        return isoOf(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+      }
+      function pickupText() {
+        if (S.pickup === "custom")
+          return (
+            (S.reqDate ? dayLabel(S.reqDate) : "-") +
+            " (REQUEST tanggal, mohon dikonfirmasi ya)" +
+            (S.reqNote.trim() ? " · " + S.reqNote.trim() : "")
+          );
+        return S.pickup ? dayLabel(S.pickup) : "-";
+      }
       function renderDays() {
         const m = methodOf(S.method),
           delivery = m && m.delivery;
         $("#dayLbl").textContent = delivery
           ? "Tanggal kurir mengambil pesanan"
           : "Tanggal ambil";
+        if (!m) {
+          S.pickup = "";
+          $("#dayOpts").innerHTML =
+            `<div class="day-empty">Pilih cara ambil di atas dulu ya, nanti tanggalnya muncul di sini ☝️</div>`;
+          $("#dayHint").textContent = "";
+          $("#reqBox").hidden = true;
+          return;
+        }
         const list = pickupDates();
-        if (S.pickup && !list.some((x) => x.iso === S.pickup)) S.pickup = "";
-        $("#dayOpts").innerHTML = list
-          .map(
-            (x) =>
-              `<label class="day"><input type="radio" name="day" value="${x.iso}" ${S.pickup === x.iso ? "checked" : ""}><span><b>${x.hari}</b><em>${x.tgl}</em></span></label>`,
-          )
-          .join("");
-        $("#dayHint").textContent = !m
-          ? "Pilih cara ambil dulu, nanti tanggal yang tersedia muncul di sini."
-          : S.method === "Kampus"
-            ? "Di kampus hanya tersedia Senin, Selasa, dan Jumat."
-            : "Tersedia Senin–Sabtu.";
+        if (
+          S.pickup &&
+          S.pickup !== "custom" &&
+          !list.some((x) => x.iso === S.pickup)
+        )
+          S.pickup = "";
+        $("#dayOpts").innerHTML =
+          list
+            .map(
+              (x) =>
+                `<label class="day"><input type="radio" name="day" value="${x.iso}" ${S.pickup === x.iso ? "checked" : ""}><span><b>${x.hari}</b><em>${x.tgl}</em></span></label>`,
+            )
+            .join("") +
+          `<label class="day other"><input type="radio" name="day" value="custom" ${S.pickup === "custom" ? "checked" : ""}><span><b>Tanggal lain</b><em>request tanggal sendiri</em></span></label>`;
+        const rd = $("#reqDate");
+        rd.min = minDateIso();
+        rd.value = S.reqDate;
+        $("#reqNote").value = S.reqNote;
+        $("#reqBox").hidden = S.pickup !== "custom";
+        $("#dayHint").textContent =
+          (S.method === "Kampus"
+            ? "Di kampus yang tersedia Senin, Selasa, dan Jumat."
+            : "Yang tersedia Senin–Sabtu.") +
+          " Mau tanggal lain? Pilih “Tanggal lain”.";
       }
       $("#dayOpts").addEventListener("change", (e) => {
         if (e.target.name === "day") {
           S.pickup = e.target.value;
+          $("#reqBox").hidden = S.pickup !== "custom";
           renderSend();
         }
+      });
+      $("#reqDate").addEventListener("input", (e) => {
+        S.reqDate = e.target.value;
+        renderSend();
+      });
+      $("#reqNote").addEventListener("input", (e) => {
+        S.reqNote = e.target.value;
+        renderSend();
       });
 
       /* ---------- pembayaran ---------- */
@@ -2253,7 +2349,7 @@
         L.push("Cara ambil: " + methodText());
         L.push(
           (delivery ? "Tanggal kurir ambil: " : "Tanggal ambil: ") +
-            (S.pickup ? dayLabel(S.pickup) : "-"),
+            pickupText(),
         );
         L.push(
           "Pembayaran: " +
@@ -2298,6 +2394,11 @@
         if (!S.name.trim()) m.push("isi nama");
         if (!md) m.push("pilih cara ambil");
         else if (!S.pickup) m.push("pilih tanggal");
+        else if (S.pickup === "custom") {
+          if (!S.reqDate) m.push("isi tanggal request");
+          else if (S.reqDate < minDateIso())
+            m.push("tanggal request paling cepat " + dayLabel(minDateIso()));
+        }
         if (!S.pay) m.push("pilih pembayaran");
         return m;
       }
@@ -2339,8 +2440,8 @@
           name: S.name.trim(),
           contact: S.contact.trim(),
           method: methodText(),
-          pickup: S.pickup,
-          pickupLabel: dayLabel(S.pickup),
+          pickup: S.pickup === "custom" ? S.reqDate : S.pickup,
+          pickupLabel: pickupText(),
           payment: S.pay,
           total: total(),
           note: S.orderNote.trim(),
@@ -2485,6 +2586,8 @@
         Object.assign(S, {
           cart: [],
           pickup: "",
+          reqDate: "",
+          reqNote: "",
           pay: "",
           orderNote: "",
           orderId: "",
